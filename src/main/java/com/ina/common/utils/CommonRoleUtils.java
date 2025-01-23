@@ -40,7 +40,7 @@ import static com.ina.common.constants.AppConstants.*;
 @Slf4j
 public class CommonRoleUtils {
 
-    static ObjectMapper mapper;
+    private static final ObjectMapper mapper = new ObjectMapper();
 
     /**
      * this method will validate and extract roles to GrantedAuthority
