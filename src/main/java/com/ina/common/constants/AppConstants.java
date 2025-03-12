@@ -18,5 +18,16 @@ public class AppConstants {
 
     public static final String UN_AUTHORIZED = "Unauthorized";
 
+    public static final String KEYS = "keys";
+    public static final String KID = "kid";
+    public static final String KTY = "kty";
+    public static final String ALG = "alg";
+    public static final String USE = "use";
+    public static final String CRV = "crv";
+    public static final String X = "x";
+    public static final String Y = "y";
+    public static final String API_IN_CONTEXT = "apiInContext";
+    public static final String INPUT_REF_ID = "inputRefId";
+
 
 }

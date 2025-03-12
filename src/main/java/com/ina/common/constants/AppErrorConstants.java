@@ -8,5 +8,7 @@ public class AppErrorConstants {
 
     public static final String ERROR_BAD_REQUEST = "0404";
 
+    public static final String ERROR_EXTRACTING_INPUT_ID_FROM_REQUEST = "4001";
+
 
 }
