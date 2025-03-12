@@ -16,9 +16,7 @@ public class Keys {
     private String kty;
     private String alg;
     private String use;
-    private String n;
-    private String e;
-    private List<String> x5c;
-    private String x5t;
-    private String x5tS256;
+    private String crv;
+    private String x;
+    private String y;
 }

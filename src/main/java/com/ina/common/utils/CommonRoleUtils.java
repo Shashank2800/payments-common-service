@@ -4,18 +4,24 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.JWTVerifier;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ina.common.connector.ClientService;
+import com.ina.common.connector.HttpConnectionManager;
 import com.ina.common.constants.AppConstants;
 import com.ina.common.constants.AppErrorConstants;
 import com.ina.common.exception.JwtValidationException;
 import com.ina.common.model.ApiOutContext;
 import com.ina.common.model.CommonResponse;
 import com.ina.common.model.Keys;
-import com.ina.common.model.ResponseWrapper;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.ECKey;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jwt.JWTParser;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.jboss.logging.MDC;
-import org.springframework.http.HttpMethod;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.GrantedAuthority;
@@ -24,23 +30,26 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.math.BigInteger;
-import java.security.KeyFactory;
-import java.security.interfaces.RSAPublicKey;
-import java.security.spec.RSAPublicKeySpec;
+import java.security.interfaces.ECPublicKey;
+import java.text.ParseException;
 import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.ina.common.constants.AppConstants.*;
-
 @Component
 @Slf4j
 public class CommonRoleUtils {
 
-    private static final ObjectMapper mapper = new ObjectMapper();
+    ObjectMapper mapper = new ObjectMapper();
+
+    HttpConnectionManager httpConnectionManager;
+
+    @Autowired
+    public CommonRoleUtils(HttpConnectionManager httpConnectionManager) {
+        this.httpConnectionManager = httpConnectionManager;
+    }
 
     /**
      * this method will validate and extract roles to GrantedAuthority
@@ -50,11 +59,11 @@ public class CommonRoleUtils {
      * @param clientName         clientName
      * @return it returns jwtAuthenticationConverter to spring security
      */
-    public static JwtAuthenticationConverter getJwtAuthenticationConverterHandler(String keycloakAuthIssuer, String keycloakCertsUrl, String clientName) {
+    public JwtAuthenticationConverter getJwtAuthenticationConverterHandler(String keycloakAuthIssuer, String keycloakCertsUrl, String clientName) {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            CommonRoleUtils.validateJwt(jwt.getTokenValue(), keycloakAuthIssuer, keycloakCertsUrl);
-            return CommonRoleUtils.extractRolesFromJwt(jwt, clientName);
+            validateJwt(jwt.getTokenValue(), keycloakAuthIssuer, keycloakCertsUrl);
+            return extractRolesFromJwt(jwt, clientName);
         });
         return converter;
     }
@@ -66,16 +75,16 @@ public class CommonRoleUtils {
      * @param keycloakAuthIssuer keycloakAuthIssuer
      * @param keycloakCertsUrl   keycloakCertsUrl
      */
-    public static void validateJwt(String token, String keycloakAuthIssuer, String keycloakCertsUrl) {
+    public void validateJwt(String token, String keycloakAuthIssuer, String keycloakCertsUrl) {
         log.info("Started validating JWT token");
         try {
-            RSAPublicKey publicKey = getPublicKey(keycloakCertsUrl);
-            JWTVerifier verifier = JWT.require(Algorithm.RSA256(publicKey, null))
+            ECPublicKey publicKey = getPublicKey(keycloakCertsUrl, token);
+            JWTVerifier verifier = JWT.require(Algorithm.ECDSA512(publicKey))
                     .withIssuer(keycloakAuthIssuer)
                     .build();
             verifier.verify(token);
             log.info("JWT token validation completed successfully");
-        } catch (JWTVerificationException exception) {
+        } catch (JWTVerificationException | JsonProcessingException | ParseException | JOSEException exception) {
             throw new JwtValidationException(exception.getMessage(), HttpStatus.UNAUTHORIZED.value());
         }
     }
@@ -86,30 +95,16 @@ public class CommonRoleUtils {
      * @param keycloakCertsUrl keycloakCertsUrl
      * @return it returns RsaPublicKey
      */
-    public static RSAPublicKey getPublicKey(String keycloakCertsUrl) {
-        RestTemplate restTemplate = new RestTemplate();
+    public ECPublicKey getPublicKey(String keycloakCertsUrl, String jwtToken) throws JsonProcessingException, ParseException, JOSEException {
+        com.nimbusds.jwt.JWT jwt = JWTParser.parse(jwtToken);
+        String kid = jwt.getHeader().toJSONObject().get(KID).toString();
         String url = UriComponentsBuilder.fromUriString(keycloakCertsUrl)
                 .toUriString();
-        ResponseEntity<ResponseWrapper> responseEntity = restTemplate.exchange(
-                url,
-                HttpMethod.GET,
-                null, ResponseWrapper.class);
-        List<Keys> keysList = Objects.requireNonNull(responseEntity.getBody()).getKeys();
-        assert keysList != null;
-        Optional<Keys> key = keysList.stream().filter(alg -> alg.getAlg().equals(RS_256)).findFirst();
-        if (key.isPresent()) {
-            String modulus = key.get().getN();
-            String exponent = key.get().getE();
-            BigInteger modulusBigInt = new BigInteger(1, Base64.getUrlDecoder().decode(modulus));
-            BigInteger exponentBigInt = new BigInteger(1, Base64.getUrlDecoder().decode(exponent));
-
-            try {
-                RSAPublicKeySpec publicKeySpec = new RSAPublicKeySpec(modulusBigInt, exponentBigInt);
-                KeyFactory keyFactory = KeyFactory.getInstance(RSA);
-                return (RSAPublicKey) keyFactory.generatePublic(publicKeySpec);
-            } catch (Exception e) {
-                throw new JwtValidationException(e.getMessage(), HttpStatus.UNAUTHORIZED.value());
-            }
+        Keys key = callApiToFetchPublicKeys(url, kid);
+        if (key != null) {
+            JWK publicKey = JWK.parse(mapper.writeValueAsString(key));
+            ECKey ecKey = (ECKey) publicKey;
+            return ecKey.toECPublicKey();
         } else {
             throw new JwtValidationException("Invalid Token or Public Key", HttpStatus.UNAUTHORIZED.value());
         }
@@ -122,7 +117,7 @@ public class CommonRoleUtils {
      * @param clientId The client ID for which roles are to be extracted.
      * @return A collection of GrantedAuthority containing roles for the specified client.
      */
-    public static Collection<GrantedAuthority> extractRolesFromJwt(Jwt jwt, String clientId) {
+    public Collection<GrantedAuthority> extractRolesFromJwt(Jwt jwt, String clientId) {
         log.info("Extracting roles to Granted Authority");
         Map<String, Object> resourceAccess = jwt.getClaim(RESOURCE_ACCESS);
 
@@ -146,7 +141,7 @@ public class CommonRoleUtils {
      *
      * @return AccessDeniedHandler accessDeniedHandler
      */
-    public static AccessDeniedHandler jwtAccessDeniedException() {
+    public AccessDeniedHandler jwtAccessDeniedException() {
         return (request, response, accessDeniedException) -> {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json");
@@ -161,4 +156,37 @@ public class CommonRoleUtils {
             response.getWriter().write(mapper.writeValueAsString(commonResponseResponseEntity.getBody()));
         };
     }
+
+    public Keys callApiToFetchPublicKeys(String baseURl, String kid) {
+
+        ClientService<Object, Map> clientService = new ClientService<>(
+                httpConnectionManager, baseURl, "", "v1", null);
+        log.info("fetch public key");
+        Map<String, Object> mapResponse = (Map<String, Object>) clientService.process(Map.class);
+        List<Map<String, Object>> keysList = (List<Map<String, Object>>) mapResponse.get(AppConstants.KEYS);
+        Optional<Keys> matchingKey = keysList.stream()
+                .map(keyData -> {
+                    String keyKid = (String) keyData.get(KID);
+                    String kty = (String) keyData.get(KTY);
+                    String alg = (String) keyData.get(ALG);
+                    String use = (String) keyData.get(USE);
+                    String crv = (String) keyData.get(CRV);
+                    String x = (String) keyData.get(X);
+                    String y = (String) keyData.get(Y);
+
+                    return Keys.builder()
+                            .kid(keyKid)
+                            .kty(kty)
+                            .alg(alg)
+                            .use(use)
+                            .crv(crv)
+                            .x(x)
+                            .y(y)
+                            .build();
+                })
+                .filter(key -> key.getKid().equals(kid))
+                .findFirst();
+        return matchingKey.orElse(null);
+    }
+
 }
