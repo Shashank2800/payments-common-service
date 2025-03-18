@@ -39,11 +39,14 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         String errorMessage = authException.getMessage() != null ? authException.getMessage() : UN_AUTHORIZED;
-        ResponseEntity<CommonResponse> commonResponseResponseEntity= new ResponseEntity<>(CommonResponse.builder()
-                .apiOutContext(ApiOutContext.builder()
-                .outputRefId((String) MDC.get(AppConstants.MDC_IN_REF_ID))
-                .code(AppErrorConstants.ERROR_INVALID_REQUEST)
-                .message(errorMessage).build()).build(), HttpStatus.BAD_REQUEST);
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId((String) MDC.get(AppConstants.MDC_IN_REF_ID));
+        apiOutContext.setCode(String.valueOf(HttpStatus.UNAUTHORIZED.value()));
+        apiOutContext.setMessage(errorMessage);
+        commonResponse.setApiOutContext(apiOutContext);
+        ResponseEntity<CommonResponse> commonResponseResponseEntity= new ResponseEntity<>(
+                commonResponse, HttpStatus.BAD_REQUEST);
         log.info("Access denied exception : {}", Objects.requireNonNull(commonResponseResponseEntity.getBody()).toString());
         response.getWriter().write(objectMapper.writeValueAsString(commonResponseResponseEntity.getBody()));
     }

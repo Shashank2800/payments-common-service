@@ -24,6 +24,7 @@ import org.jboss.logging.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -38,6 +39,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static com.ina.common.constants.AppConstants.*;
+
 @Component
 @Slf4j
 public class CommonRoleUtils {
@@ -147,14 +149,20 @@ public class CommonRoleUtils {
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
 
-            ResponseEntity<CommonResponse> commonResponseResponseEntity= new ResponseEntity<>(CommonResponse.builder()
-                    .apiOutContext(ApiOutContext.builder()
-                            .outputRefId((String) MDC.get(AppConstants.MDC_IN_REF_ID))
-                            .code(AppErrorConstants.ERROR_INVALID_REQUEST)
-                            .message(accessDeniedException.getMessage()).build()).build(), HttpStatus.FORBIDDEN);
-            log.info("Access denied exception : {}", Objects.requireNonNull(commonResponseResponseEntity.getBody()).toString());
+            ResponseEntity<CommonResponse> commonResponseResponseEntity = getCommonResponseResponseEntity(accessDeniedException);
+            log.info("Access denied exception : {}", Objects.requireNonNull(commonResponseResponseEntity.getBody()));
             response.getWriter().write(mapper.writeValueAsString(commonResponseResponseEntity.getBody()));
         };
+    }
+
+    private ResponseEntity<CommonResponse> getCommonResponseResponseEntity(AccessDeniedException accessDeniedException) {
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId((String) MDC.get(AppConstants.MDC_IN_REF_ID));
+        apiOutContext.setMessage(accessDeniedException.getMessage());
+        apiOutContext.setCode(AppErrorConstants.ERROR_INVALID_REQUEST);
+        commonResponse.setApiOutContext(apiOutContext);
+        return new ResponseEntity<>(commonResponse, HttpStatus.FORBIDDEN);
     }
 
     public Keys callApiToFetchPublicKeys(String baseURl, String kid) {

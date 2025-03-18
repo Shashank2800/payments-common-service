@@ -34,7 +34,13 @@ public class InaPayHealthController {
     @PostMapping(ApiEndpoints.V1_HEALTH_PING)
     public CommonResponse ping(@RequestBody @Validated CommonRequest request) {
         log.info("Inside ping method");
-        return CommonResponse.builder().apiOutContext(ApiOutContext.builder().outputRefId(request.getApiInContext().getInputRefId()).code("0000").addMessage("Success").build()).build();
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId(request.getApiInContext().getInputRefId());
+        apiOutContext.setAddMessage("Success");
+        apiOutContext.setCode("0000");
+        commonResponse.setApiOutContext(apiOutContext);
+        return commonResponse;
 
     }
 
@@ -46,11 +52,13 @@ public class InaPayHealthController {
 
     @PostMapping(ApiEndpoints.V1_ERROR)
     public CommonResponse handleErrorPage() {
-        return CommonResponse.builder()
-                .apiOutContext(ApiOutContext.builder()
-                        .code(AppErrorConstants.ERROR_BAD_REQUEST)
-                        .addMessage(messages.get(AppErrorConstants.ERROR_BAD_REQUEST))
-                        .build()).build();
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setAddMessage(messages.get(AppErrorConstants.ERROR_BAD_REQUEST));
+        apiOutContext.setCode(AppErrorConstants.ERROR_BAD_REQUEST);
+        commonResponse.setApiOutContext(apiOutContext);
+        return commonResponse;
     }
+
 
 }

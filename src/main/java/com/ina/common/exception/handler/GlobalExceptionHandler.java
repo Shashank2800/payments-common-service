@@ -1,5 +1,6 @@
 package com.ina.common.exception.handler;
 
+import com.ina.common.exception.IPISOException;
 import org.jboss.logging.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,20 +29,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(CommonValidationException.class)
     public ResponseEntity<CommonResponse> handleValidationException(CommonValidationException ex) {
-        return new ResponseEntity<>(CommonResponse.builder().apiOutContext(buildApiOutContext(ex)).build(), HttpStatus.BAD_REQUEST);
+        CommonResponse commonResponse = new CommonResponse();
+        commonResponse.setApiOutContext(buildApiOutContext(ex));
+        return new ResponseEntity<>(commonResponse, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<CommonResponse> handleValidationException(MethodArgumentNotValidException ex) {
-        return new ResponseEntity<>(CommonResponse.builder()
-                .apiOutContext(ApiOutContext.builder()
-                        .outputRefId((String) MDC.get(AppConstants.MDC_IN_REF_ID))
-                        .message(ex.getBindingResult()
-                                .getAllErrors()
-                                .get(0)
-                                .getDefaultMessage())
-                        .build())
-                .build(), HttpStatus.BAD_REQUEST);
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId(MDC.get(AppConstants.MDC_IN_REF_ID).toString());
+        apiOutContext.setMessage(ex.getBindingResult().getAllErrors().get(0).getDefaultMessage());
+        commonResponse.setApiOutContext(apiOutContext);
+        return new ResponseEntity<>(commonResponse, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
@@ -61,21 +61,37 @@ public class GlobalExceptionHandler {
     }
 
     private ApiOutContext buildApiOutContext(CommonValidationException ex) {
-        return ApiOutContext.builder()
-                .code(ex.getCode())
-                .message(messages.get(ex.getCode()))
-                .outputRefId(MDC.get(AppConstants.MDC_IN_REF_ID).toString())
-                .build();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId(MDC.get(AppConstants.MDC_IN_REF_ID).toString());
+        apiOutContext.setCode(ex.getCode());
+        apiOutContext.setMessage(messages.get(ex.getCode()));
+        return apiOutContext;
     }
 
     private ResponseEntity<CommonResponse> getBadRequestResponse() {
-        return new ResponseEntity<>(CommonResponse.builder()
-                .apiOutContext(ApiOutContext.builder()
-                        .outputRefId((String) MDC.get(AppConstants.MDC_IN_REF_ID))
-                        .code(AppErrorConstants.ERROR_INVALID_REQUEST)
-                        .message(messages.get(AppErrorConstants.ERROR_INVALID_REQUEST))
-                        .build())
-                .build(), HttpStatus.BAD_REQUEST);
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId(MDC.get(AppConstants.MDC_IN_REF_ID).toString());
+        apiOutContext.setMessage(messages.get(AppErrorConstants.ERROR_INVALID_REQUEST));
+        apiOutContext.setCode(AppErrorConstants.ERROR_INVALID_REQUEST);
+        commonResponse.setApiOutContext(apiOutContext);
+        return new ResponseEntity<>(commonResponse, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(IPISOException.class)
+    public ResponseEntity<CommonResponse> handleIPISOException(IPISOException ex) {
+        CommonResponse commonResponse = new CommonResponse();
+        commonResponse.setApiOutContext(buildApiOutContext(ex));
+        return new ResponseEntity<>(commonResponse, HttpStatus.BAD_REQUEST);
+    }
+
+    private ApiOutContext buildApiOutContext(IPISOException ex) {
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId(ex.getInputRefId());
+        apiOutContext.setCode(ex.getCode());
+        apiOutContext.setMessage(messages.get(ex.getCode()));
+        apiOutContext.setAddMessage(ex.getAddMessage());
+        return apiOutContext;
     }
 
 }

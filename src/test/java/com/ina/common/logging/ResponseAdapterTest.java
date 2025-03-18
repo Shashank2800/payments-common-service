@@ -32,8 +32,9 @@ class ResponseAdapterTest extends CommonObjects {
 	@Test
 	void testResponseAdapterBeforeBodyRead() {
 		ResponseAdapter responseAdapter = new ResponseAdapter();
-		CommonResponse commonResponse = CommonResponse.builder().build();
-		commonResponse.setApiOutContext(ApiOutContext.builder().build());
+		CommonResponse commonResponse = new CommonResponse();
+		ApiOutContext apiOutContext = new ApiOutContext();
+		commonResponse.setApiOutContext(apiOutContext);
 		CommonResponse returnRes = (CommonResponse) responseAdapter.beforeBodyWrite(commonResponse, null, null, null, null, null);
 		assertNotNull(returnRes);
 		assertEquals(0, MDC.getMap().size());
@@ -42,8 +43,9 @@ class ResponseAdapterTest extends CommonObjects {
 	@Test
 	void testResponseAdapterSupport() {
 		ResponseAdapter responseAdapter = new ResponseAdapter();
-		CommonResponse commonResponse = CommonResponse.builder().build();
-		commonResponse.setApiOutContext(ApiOutContext.builder().build());
+		CommonResponse commonResponse = new CommonResponse();
+		ApiOutContext apiOutContext = new ApiOutContext();
+		commonResponse.setApiOutContext(apiOutContext);
 		boolean returnRes = responseAdapter.supports(null, null);
 		assertTrue(returnRes);
 	}

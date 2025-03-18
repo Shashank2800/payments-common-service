@@ -71,8 +71,11 @@ class ConnectionTest extends CommonObjects {
 		String fullURL = "http://localhost:8811/ip-pg-connector".concat("/api/v1/health");
 		CommonRequest commonRequest = new CommonRequest();
 		when(connectionManager.createRestTemplate("P1", "http://localhost:8811/ip-pg-connector")).thenReturn(restTemplate);
-		
-		ResponseEntity<CommonResponse> responseEntity = new ResponseEntity<CommonResponse>(CommonResponse.builder().apiOutContext(ApiOutContext.builder().outputRefId(UUID.randomUUID().toString()).build()).build(), HttpStatusCode.valueOf(200));
+		CommonResponse commonResponse = new CommonResponse();
+		ApiOutContext apiOutContext = new ApiOutContext();
+		apiOutContext.setOutputRefId(UUID.randomUUID().toString());
+		commonResponse.setApiOutContext(apiOutContext);
+		ResponseEntity<CommonResponse> responseEntity = new ResponseEntity<CommonResponse>(commonResponse, HttpStatusCode.valueOf(200));
 		when(restTemplate.exchange(fullURL, HttpMethod.POST, new HttpEntity<>(commonRequest, httpHeaders),
                 CommonResponse.class)).thenReturn(responseEntity);
 		
@@ -90,8 +93,11 @@ class ConnectionTest extends CommonObjects {
 		String fullURL = "http://localhost:8811/ip-pg-connector".concat("/api/v1/health");
 		CommonRequest commonRequest = new CommonRequest();
 		when(connectionManager.createRestTemplate("P1", "http://localhost:8811/ip-pg-connector")).thenReturn(restTemplate);
-		
-		ResponseEntity<CommonResponse> responseEntity = new ResponseEntity<CommonResponse>(CommonResponse.builder().apiOutContext(ApiOutContext.builder().outputRefId(UUID.randomUUID().toString()).build()).build(), HttpStatusCode.valueOf(200));
+		CommonResponse commonResponse = new CommonResponse();
+		ApiOutContext apiOutContext = new ApiOutContext();
+		apiOutContext.setOutputRefId(UUID.randomUUID().toString());
+		commonResponse.setApiOutContext(apiOutContext);
+		ResponseEntity<CommonResponse> responseEntity = new ResponseEntity<CommonResponse>(commonResponse, HttpStatusCode.valueOf(200));
 		
 		when(restTemplate.exchange(fullURL, HttpMethod.POST, new HttpEntity<>(commonRequest, getHttpHeaders()),
                 CommonResponse.class)).thenReturn(responseEntity);
@@ -110,8 +116,11 @@ class ConnectionTest extends CommonObjects {
 		String fullURL = "http://localhost:8811/ip-pg-connector".concat("/api/v1/health");
 		CommonRequest commonRequest = new CommonRequest();
 		when(connectionManager.createRestTemplate("P1", "http://localhost:8811/ip-pg-connector")).thenReturn(restTemplate);
-		
-		ResponseEntity<CommonResponse> responseEntity = new ResponseEntity<CommonResponse>(CommonResponse.builder().apiOutContext(ApiOutContext.builder().outputRefId(UUID.randomUUID().toString()).build()).build(), HttpStatusCode.valueOf(400));
+		CommonResponse commonResponse = new CommonResponse();
+		ApiOutContext apiOutContext = new ApiOutContext();
+		apiOutContext.setOutputRefId(UUID.randomUUID().toString());
+		commonResponse.setApiOutContext(apiOutContext);
+		ResponseEntity<CommonResponse> responseEntity = new ResponseEntity<CommonResponse>(commonResponse, HttpStatusCode.valueOf(400));
 		
 		when(restTemplate.exchange(fullURL, HttpMethod.POST, new HttpEntity<>(commonRequest, getHttpHeaders()),
                 CommonResponse.class)).thenReturn(responseEntity);

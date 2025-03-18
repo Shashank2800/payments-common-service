@@ -36,12 +36,12 @@ public class ClientService<T, R> {
 
     public R process(T request, Class<R> responseClass) {
         String fullURL = targetUri.concat(endpoint);
-        log.info("Calling Target {} with URL: {} ", targetIdentifier, fullURL);
+        log.info("Calling Target {} with URL: {} to perform process", targetIdentifier, fullURL);
         RestTemplate restTemplate = httpConnectionManager.createRestTemplate(targetIdentifier, targetUri);
         log.info("request body {} After exchange  : {} ", request, new HttpEntity<>(request, buildHttpHeaders()));
         ResponseEntity<R> response = restTemplate.exchange(fullURL, HttpMethod.POST, new HttpEntity<>(request, buildHttpHeaders()),
                 responseClass);
-        log.info("Response : {}",response);
+        log.info("Api Response : {}",response);
         validateHttpResponse(response);
         return response.getBody();
     }
