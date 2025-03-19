@@ -39,12 +39,14 @@ public class HealthService extends CommonValidator<CommonRequest> {
         } else {
             log.info("DB is NOT connected...");
         }
-        return CommonResponse.builder().apiOutContext(ApiOutContext.builder()
-                .outputRefId(request.getApiInContext().getInputRefId())
-                .code(AppErrorConstants.SUCCESS_CODE)
-                .addMessage(inaPayMessages.get(AppErrorConstants.SUCCESS_CODE))
-                .build()).build();
 
+        CommonResponse commonResponse = new CommonResponse();
+        ApiOutContext apiOutContext = new ApiOutContext();
+        apiOutContext.setOutputRefId(request.getApiInContext().getInputRefId());
+        apiOutContext.setAddMessage(messages.get(AppErrorConstants.SUCCESS_CODE));
+        apiOutContext.setCode(AppErrorConstants.SUCCESS_CODE);
+        commonResponse.setApiOutContext(apiOutContext);
+        return commonResponse;
     }
 
     @Override
