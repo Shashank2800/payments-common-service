@@ -4,11 +4,15 @@ import com.ina.common.model.Request;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
+
+import java.io.Serializable;
 
 @Getter
 @Setter
 @Builder
-public class IPEKGenerationRequest extends Request {
+@ToString
+public class IPEKGenerationRequest implements Serializable {
 
     /**
      *

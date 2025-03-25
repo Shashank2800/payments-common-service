@@ -18,6 +18,12 @@ public class AppConstants {
 
     public static final String UN_AUTHORIZED = "Unauthorized";
 
+    public static final String QUESTION = "?";
+
+    public static final String EQUALS = "=";
+
+    public static final String HSM_VARIABLE = QUESTION + "hsm_name" + EQUALS;
+
     public static final String KEYS = "keys";
     public static final String KID = "kid";
     public static final String KTY = "kty";

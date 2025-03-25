@@ -4,11 +4,15 @@ import com.ina.common.model.Request;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
+
+import java.io.Serializable;
 
 @Getter
 @Setter
 @Builder
-public class BDKGenerationRequest extends Request {
+@ToString
+public class BDKGenerationRequest implements Serializable {
 
     /**
      *

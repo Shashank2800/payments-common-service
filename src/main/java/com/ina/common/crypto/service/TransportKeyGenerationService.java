@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
-import java.time.Instant;
 
+import static com.ina.common.constants.AppConstants.HSM_VARIABLE;
 import static com.ina.common.constants.AppErrorConstants.*;
 import static com.ina.common.crypto.util.CryptoUtils.certHandlerException;
 import static com.ina.common.crypto.util.CryptoUtils.getApiOutContext;
@@ -45,14 +45,13 @@ public class TransportKeyGenerationService {
 
     public TransportKeyResponse getTransportKey(String ephemeralKey, String inputReferenceId, String deviceId) {
 
-        TransportKeyResponse transportKeyResponse = new TransportKeyResponse();
-
+        TransportKeyResponse transportKeyResponse;
 
         TransportKeyRequest transportKeyRequest = TransportKeyRequest.builder()
                 .eph_pk(ephemeralKey)
-                .algo(propertyConfig.getAlgoToBeUsed().get("LEAF"))
+                .algo(propertyConfig.getAlgoToBeUsed().get("CA"))
                 .key_type("TMK")
-                .use_mode("BOTH")
+                .use_mode("SIGN")
                 .build();
 
         TransportKeyInfo transportKeyInfo = callApiToGenerateTransportKey(transportKeyRequest, inputReferenceId);
@@ -108,26 +107,16 @@ public class TransportKeyGenerationService {
         try {
             // Prepare client service connection
             ClientService<TransportKeyRequest, TransportKeyInfo> clientService = new ClientService<>(
-                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(), propertyConfig.getCryptoConfig().getPathToGenerateTransportKey(), "v1", null);
+                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
+                    propertyConfig.getCryptoConfig().getPathToGenerateTransportKey()
+                            + HSM_VARIABLE
+                            + propertyConfig.getCryptoConfig().getHsmName(), "CRYPTO", null);
             log.info("Request for pki service to generate transport key: {}", transportKeyRequest.toString());
             // Calling Api and getting response
             return clientService.process(transportKeyRequest, TransportKeyInfo.class);
         } catch (Exception e) {
             throw certHandlerException(inputReferenceId, TRANSPORT_KEY_CREATION_FAILED, messages.get(TRANSPORT_KEY_CREATION_FAILED));
         }
-    }
-
-    public String getHexTransportKey(String deviceId) {
-        DeviceKey deviceKey = deviceKeyRepository.findByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
-        Timestamp currentTimestamp = Timestamp.from(Instant.now());
-            String keyContent = deviceKeyRepository
-                    .fetchKeyContentByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
-            JSONObject jsonObject = new JSONObject(keyContent);
-        String transKey = jsonObject.getString("derived_key");
-        log.info("Generated Trans key: {}", transKey);
-
-        log.info("Generated public key : {}", jsonObject.getString("recp_eph_pk"));
-        return transKey;
     }
 
 }

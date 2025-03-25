@@ -5,8 +5,6 @@ import com.ina.common.connector.ClientService;
 import com.ina.common.connector.HttpConnectionManager;
 import com.ina.common.crypto.config.PropertyConfig;
 import com.ina.common.crypto.entity.DeviceKey;
-import com.ina.common.crypto.entity.ServerKey;
-import com.ina.common.crypto.model.aekdek.GenerateAEKAndDEKInfo;
 import com.ina.common.crypto.model.keys.*;
 import com.ina.common.crypto.repository.DeviceKeyRepository;
 import com.ina.common.crypto.repository.ServerKeyRepository;
@@ -24,6 +22,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 
+import static com.ina.common.constants.AppConstants.HSM_VARIABLE;
 import static com.ina.common.constants.AppErrorConstants.*;
 import static com.ina.common.crypto.util.CryptoUtils.certHandlerException;
 import static com.ina.common.crypto.util.CryptoUtils.getApiOutContext;
@@ -53,76 +52,10 @@ public class TranslationKeyGenerationService {
         this.serverKeyRepository = serverKeyRepository;
     }
 
-    public GenerateAEKAndDEKInfo generateBDKKey(String serverType, String inputReferenceId) {
-
-        GenerateAEKAndDEKInfo generateAEKAndDEKInfo = new GenerateAEKAndDEKInfo();
-
-        boolean bdkKeyIsNotExisted = serverKeyRepository.existsByKeyTypeAndKeyAlias("AES", "BDK");
-
-        if (!bdkKeyIsNotExisted) {
-
-            BDKGenerationRequest bdkGenerationRequest = BDKGenerationRequest.builder()
-                    .algo("A128")
-                    .use_mode("DERIV")
-                    .key_type("BDK")
-                    .build();
-
-            BDKGenerationResponse bdkGenerationResponse = callApiToGenerateKeyPair(bdkGenerationRequest, inputReferenceId);
-
-            generateAEKAndDEKInfo = saveBDKKeyIntoDB(bdkGenerationResponse, serverType);
-
-        } else {
-            throw certHandlerException(inputReferenceId,
-                    BDK_KEY_GENERATION_FAILED, messages.get(BDK_KEY_GENERATION_FAILED));
-        }
-        return generateAEKAndDEKInfo;
-    }
-
-    private BDKGenerationResponse callApiToGenerateKeyPair(BDKGenerationRequest bdkGenerationRequest, String inputReferenceId) {
-        try {
-            // Prepare client service connection
-            ClientService<BDKGenerationRequest, BDKGenerationResponse> clientService = new ClientService<>(
-                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(), propertyConfig.getCryptoConfig().getPathToGenerateKey(), "v1", null);
-            log.info("Key pair generation request : {}", bdkGenerationRequest.toString());
-            // Calling Api and getting response
-            return clientService.process(bdkGenerationRequest, BDKGenerationResponse.class);
-        } catch (Exception e) {
-            throw certHandlerException(inputReferenceId,
-                    BDK_KEY_GENERATION_FAILED, messages.get(BDK_KEY_GENERATION_FAILED));
-        }
-    }
-
-    private GenerateAEKAndDEKInfo saveBDKKeyIntoDB(BDKGenerationResponse bdkKey, String initiatedServer) {
-        GenerateAEKAndDEKInfo response = new GenerateAEKAndDEKInfo();
-        ServerKey serverKey = ServerKey.builder()
-                .certIssuer(initiatedServer)
-                .certIssuerId(propertyConfig.getIssuerDetails().get(initiatedServer))
-                .keyType("AES")
-                .keyAlias("BDK")
-                .keyExpiry(new Timestamp(System.currentTimeMillis() + 2 * Long.parseLong(propertyConfig.getKeyExpiryInMilliSeconds())))
-                .keyContent(prepareKeyContent(bdkKey))
-                .enteredBy("SERVER")
-                .entryDate(new Timestamp(System.currentTimeMillis()))
-                .updateBy("SERVER")
-                .updatedDate(new Timestamp(System.currentTimeMillis()))
-                .build();
-        serverKeyRepository.save(serverKey);
-        response.setResponseMessage("BDK key is creation successful");
-        response.setStatusCode("200");
-        return response;
-    }
-
-    private String prepareKeyContent(BDKGenerationResponse bdkGenerationResponse) {
-        JSONObject jsonObject = new JSONObject();
-        jsonObject.put("key_lmk", bdkGenerationResponse.getKey_lmk())
-                .put("kcv", bdkGenerationResponse.getKcv());
-        return jsonObject.toString();
-    }
-
     public TranslationKeysResponse getIPEKData(String keysMetaData, String deviceId, String inputReferenceId) {
         TranslationKeysResponse response = new TranslationKeysResponse();
         ApiOutContext apiOutContext = new ApiOutContext();
-        Map<String, KeysMetadataResponse> responseMap = new HashMap<>();
+        Map<String, KeysMetadataResponse> keysMetadataResponseMap = new HashMap<>();
 
         try {
             // Convert to key List
@@ -130,20 +63,20 @@ public class TranslationKeyGenerationService {
 
             // Call API and append response
                 keys.forEach(key ->
-                    generateIPEKData(key, deviceId, inputReferenceId, responseMap));
+                    generateIPEKData(key, deviceId, inputReferenceId, keysMetadataResponseMap));
 
-            response.setDataEncKey(nonNull(responseMap.get("DATA_ENC")) ? responseMap.get("DATA_ENC") : null);
-            response.setPinKey(nonNull(responseMap.get("PIN")) ? responseMap.get("PIN") : null);
-            response.setMacKey(nonNull(responseMap.get("MAC")) ? responseMap.get("MAC") : null);
+            response.setTranslationKeys(keysMetadataResponseMap);
 
             apiOutContext = getApiOutContext(inputReferenceId, TRANSLATION_KEY_CREATION_SUCCESSFUL,
                     messages.get(TRANSLATION_KEY_CREATION_SUCCESSFUL), messages.get(SUCCESS_CODE));
+
         } catch (CommonValidationException ce){
             throw ce;
         } catch (Exception e) {
             throw certHandlerException(inputReferenceId,
                     TRANSLATION_KEY_CREATION_FAILED, messages.get(TRANSLATION_KEY_CREATION_FAILED));
         }
+
         response.setApiOutContext(apiOutContext);
         return response;
     }
@@ -153,10 +86,9 @@ public class TranslationKeyGenerationService {
                                  String inputReferenceId, Map<String, KeysMetadataResponse> responseMap) {
 
         String serverBDKLmkKey = getServerBDKLmkKey();
+        String iksn = generate16DigitRandomNumber()+"00000000";
 
-        String iksn = generate16DigitRandomNumber();
-
-        String derivedLMK = getDerivedKey(deviceId, inputReferenceId, "derived_key");
+        String derivedLMK = getDerivedKey(deviceId, inputReferenceId);
 
         IPEKGenerationRequest ipekGenerationRequest = IPEKGenerationRequest.builder()
                 .algo("A128")
@@ -165,18 +97,22 @@ public class TranslationKeyGenerationService {
                 .iksn(iksn)
                 .build();
 
-        // Generate IPEK and save IPEK LMK key to DataBase
         IPEKGenerationResponse ipekGenerationResponse = callApiToGenerateIPEKData(ipekGenerationRequest, inputReferenceId);
+
         IPEKKeyResponse ipekKeyResponse = updateIPEKDataIntoDB(ipekGenerationResponse, deviceId, inputReferenceId, keyType);
 
         KeysMetadataResponse keysMetadataResponse = new KeysMetadataResponse();
         if (ipekKeyResponse.getApiOutContext().getStatus().equalsIgnoreCase(messages.get(SUCCESS_CODE))) {
+
             ExportTR31Response exportTR31Response = getKeysMetadataResponse(ipekGenerationResponse, derivedLMK, inputReferenceId);
+
             log.info("Tr31 data with Base64 Url encoded String : {} ", exportTR31Response.getKey_zmk());
+
             keysMetadataResponse.setData(Base64UrlEncodeToTr31HexFormat(exportTR31Response.getKey_zmk()));
             keysMetadataResponse.setIksn(iksn);
-            responseMap.put(keyType, keysMetadataResponse);
+            responseMap.put(keyType + "_KEY", keysMetadataResponse);
         }
+
     }
 
     private String Base64UrlEncodeToTr31HexFormat(String base64UrlEncodedString){
@@ -188,6 +124,7 @@ public class TranslationKeyGenerationService {
     private ExportTR31Response getKeysMetadataResponse(IPEKGenerationResponse ipekGenerationResponse, String derivedLMK, String inputReferenceId) {
         log.info("IPEK LMK key :{}", ipekGenerationResponse.getIpek_lmk());
         log.info("Derived transport key :{}", derivedLMK);
+
         ExportTR31Request tr31Request = ExportTR31Request.builder()
                 .key_lmk(ipekGenerationResponse.getIpek_lmk())
                 .zmk_lmk(derivedLMK)
@@ -201,7 +138,10 @@ public class TranslationKeyGenerationService {
             // Prepare client service connection
             ClientService<IPEKGenerationRequest, IPEKGenerationResponse> clientService = new ClientService<>(
                     connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
-                    propertyConfig.getCryptoConfig().getPathToGenerateIPEK(), "v1", null);
+                    propertyConfig.getCryptoConfig().getPathToGenerateIPEK()
+                            + HSM_VARIABLE
+                            + propertyConfig.getCryptoConfig().getHsmName(), "v1", null);
+
             log.info("Generate IPEK data : {}", ipekGenerationRequest.toString());
             // Calling Api and getting response
             return clientService.process(ipekGenerationRequest, IPEKGenerationResponse.class);
@@ -216,7 +156,9 @@ public class TranslationKeyGenerationService {
             // Prepare client service connection
             ClientService<ExportTR31Request, ExportTR31Response> clientService = new ClientService<>(
                     connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
-                    propertyConfig.getCryptoConfig().getPathToExportTR31Format(), "v1", null);
+                    propertyConfig.getCryptoConfig().getPathToExportTR31Format()
+                            + HSM_VARIABLE
+                            + propertyConfig.getCryptoConfig().getHsmName(), "v1", null);
             log.info("Export ipek lmk to TR31 format : {}", exportTR31Request.toString());
             // Calling Api and getting response
             return clientService.process(exportTR31Request, ExportTR31Response.class);
@@ -231,7 +173,9 @@ public class TranslationKeyGenerationService {
 
         try {
             saveKeyInfo(ipekGenerationResponse, deviceId, keyType);
+
             ipekKeyResponse.setIpekGenerationResponse(ipekGenerationResponse);
+
             ipekKeyResponse.setApiOutContext(getApiOutContext(
                     inputReferenceId, IPEK_DATA_GENERATION_SUCCESS, messages.get(IPEK_DATA_GENERATION_SUCCESS), messages.get(SUCCESS_CODE)));
         } catch (Exception e) {
@@ -277,14 +221,15 @@ public class TranslationKeyGenerationService {
 
     private String getServerBDKLmkKey() {
         String keyContent = serverKeyRepository
-                .fetchKeyContentByKeyTypeAndKeyAlias("AES", "BDK");
+                .fetchKeyContentByKeyTypeAndKeyAlias("AES", "SERVER_BDK");
         JSONObject jsonObject = new JSONObject(keyContent);
         return jsonObject.getString("key_lmk");
     }
 
-    private String getDerivedKey(String deviceId, String inputReferenceId, String requiredKey) {
+    private String getDerivedKey(String deviceId, String inputReferenceId) {
         DeviceKey deviceKey = deviceKeyRepository.findByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
         Timestamp currentTimestamp = Timestamp.from(Instant.now());
+
         if(deviceKey.getKeyExpiry().before(currentTimestamp)) {
             throw certHandlerException(inputReferenceId,
                     TRANSPORT_KEY_EXPIRED, messages.get(TRANSPORT_KEY_EXPIRED));
@@ -292,7 +237,7 @@ public class TranslationKeyGenerationService {
             String keyContent = deviceKeyRepository
                     .fetchKeyContentByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
             JSONObject jsonObject = new JSONObject(keyContent);
-            return jsonObject.getString(requiredKey);
+            return jsonObject.getString("derived_key");
         }
     }
 

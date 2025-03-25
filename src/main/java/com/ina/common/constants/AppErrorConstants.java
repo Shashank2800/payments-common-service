@@ -31,6 +31,12 @@ public class AppErrorConstants {
 
     public static final String TRANSPORT_KEY_EXPIRED = "3062";
 
+    public static final String BDK_KEY_GENERATION_SUCCESS = "3063";
+
+    public static final String BDK_KEY_IS_NOT_EXISTED = "3064";
+
+    public static final String BDK_KEY_FETCHED_SUCCESSFULLY = "3065";
+
 
 
 }

@@ -9,6 +9,8 @@ import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.Map;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,10 +22,6 @@ public class TranslationKeysResponse extends CommonResponse {
      */
     private static final long serialVersionUID = 9104443031942260805L;
 
-    private KeysMetadataResponse pinKey;
-
-    private KeysMetadataResponse dataEncKey;
-
-    private KeysMetadataResponse macKey;
+    private Map<String, KeysMetadataResponse> translationKeys;
 
 }
