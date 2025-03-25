@@ -70,6 +70,7 @@ public class PropertyConfig {
     @Setter
     public static class CryptoConfig {
         private String baseUrl;
+        private String hsmName;
         private String pathToGenerateTransportKey;
         private String pathToGenerateKey;
         private String pathToGenerateIPEK;
