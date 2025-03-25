@@ -21,6 +21,11 @@ public interface ServerKeyRepository extends JpaRepository<ServerKey, Long> {
 
     boolean existsByKeyTypeAndKeyAlias(String keyType, String keyAlias);
 
+    boolean existsByCertIssuerIdAndKeyAlias(String certIssuerId, String keyAlias);
+
     @Transactional
     void deleteByKeyTypeAndKeyAlias(String keyType, String keyAlias);
+
+    @Transactional
+    void deleteByCertIssuerIdAndKeyAlias(String certIssuerId, String keyAlias);
 }

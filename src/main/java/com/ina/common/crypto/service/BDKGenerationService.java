@@ -102,7 +102,7 @@ public class BDKGenerationService {
     }
 
 
-    public BDKGenerationCommonResponse injectAcquirerBDK(InjectBDKRequest request, String inputReferenceId, String serverType) {
+    public BDKGenerationCommonResponse injectAcquirerBDK(InjectBDKRequest request, String inputReferenceId) {
         BDKGenerationCommonResponse bdkGenerationCommonResponse;
         ApiOutContext apiOutContext = new ApiOutContext();
 
@@ -110,6 +110,12 @@ public class BDKGenerationService {
 
         bdkGenerationResponse.setKey_lmk(request.getKey());
         bdkGenerationResponse.setKcv(request.getKcv());
+
+        boolean isKeyExisted = serverKeyRepository
+                .existsByCertIssuerIdAndKeyAlias(request.getIssuerId(), request.getKeyAlias());
+        if(isKeyExisted){
+            serverKeyRepository.deleteByCertIssuerIdAndKeyAlias(request.getIssuerId(), request.getKeyAlias());
+        }
 
         bdkGenerationCommonResponse = saveBDKKeyIntoDB(bdkGenerationResponse, request.getKeyAlias(), request.getIssuer(), request.getIssuerId());
 
