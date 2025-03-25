@@ -37,6 +37,13 @@ public class AppErrorConstants {
 
     public static final String BDK_KEY_FETCHED_SUCCESSFULLY = "3065";
 
+    public static final String DATA_IPEK_KEY_IS_NOT_CREATED = "3066";
 
+    public static final String PIN_IPEK_KEY_IS_NOT_CREATED = "3067";
 
+    public static final String ZPK_KEY_IS_NOT_EXISTED = "3068";
+
+    public static final String ZEK_KEY_IS_NOT_EXISTED = "3069";
+
+    public static final String DATA_AND_PIN_TRANSLATION_FAILED = "3070";
 }

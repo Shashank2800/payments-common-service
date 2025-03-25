@@ -1,4 +1,4 @@
-package com.ina.common.crypto.model.keys;
+package com.ina.common.crypto.model.translation;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
@@ -11,7 +11,7 @@ import java.io.Serializable;
 @Setter
 @Validated
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class DataDecryptionResponse implements Serializable {
+public class Track2DataDecryptionResponse implements Serializable {
 
     /**
      *
