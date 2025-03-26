@@ -1,4 +1,4 @@
-package com.ina.common.crypto.model.keys;
+package com.ina.common.crypto.model.translation;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
@@ -11,7 +11,7 @@ import java.io.Serializable;
 @Setter
 @Validated
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class PINTranslationResponse implements Serializable {
+public class Track2DataEncryptionResponse implements Serializable {
 
     /**
      *
@@ -20,8 +20,6 @@ public class PINTranslationResponse implements Serializable {
 
     private String status;
 
-    private String detail;
-
-    private String dest_pinblk;
+    private String encr_msg;
 
 }

@@ -1,6 +1,5 @@
-package com.ina.common.crypto.model.keys;
+package com.ina.common.crypto.model.translation;
 
-import com.ina.common.model.Request;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
@@ -12,7 +11,7 @@ import java.io.Serializable;
 @Setter
 @Builder
 @ToString
-public class DataDecryptionRequest implements Serializable {
+public class PinTranslationRequest implements Serializable {
 
     /**
      *
@@ -23,10 +22,10 @@ public class DataDecryptionRequest implements Serializable {
 
     private String ksn;
 
-    private String iv;
+    private String src_pinblk;
 
-    private String encr_mode;
+    private String dest_key;
 
-    private String encr_msg;
+    private String pan;
 
 }

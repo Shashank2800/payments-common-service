@@ -75,5 +75,8 @@ public class PropertyConfig {
         private String pathToGenerateKey;
         private String pathToGenerateIPEK;
         private String pathToExportTR31Format;
+        private String pathToDecryptData;
+        private String pathToPinTrans;
+        private String pathToEncryptData;
     }
 }
