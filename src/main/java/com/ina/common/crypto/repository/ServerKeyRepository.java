@@ -15,7 +15,7 @@ public interface ServerKeyRepository extends JpaRepository<ServerKey, Long> {
     @Query("SELECT sk.keyContent FROM ServerKey sk WHERE sk.keyType = :keyType  AND sk.keyAlias = :keyAlias")
     String fetchKeyContentByKeyTypeAndKeyAlias(@Param("keyType") String keyType, @Param("keyAlias") String keyAlias);
 
-    @Query("SELECT sk.keyContent FROM ServerKey sk WHERE sk.certIssuerId = :certIssuerId  sk.keyType = :keyType  AND sk.keyAlias = :keyAlias")
+    @Query("SELECT sk.keyContent FROM ServerKey sk WHERE sk.certIssuerId = :certIssuerId AND sk.keyType = :keyType  AND sk.keyAlias = :keyAlias")
     String fetchKeyContentByCertIssuerIdAndKeyTypeAndKeyAlias(@Param("certIssuerId") String certIssuerId, @Param("keyType") String keyType, @Param("keyAlias") String keyAlias);
 
     List<ServerKey> findByKeyType(@Param("keyType") String keyType);
