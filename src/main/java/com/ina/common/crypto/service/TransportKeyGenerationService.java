@@ -49,7 +49,7 @@ public class TransportKeyGenerationService {
 
         TransportKeyRequest transportKeyRequest = TransportKeyRequest.builder()
                 .eph_pk(ephemeralKey)
-                .algo(propertyConfig.getAlgoToBeUsed().get("CA"))
+                .algo(propertyConfig.getAlgoToBeUsed().get("LEAF"))
                 .key_type("TMK")
                 .use_mode("SIGN")
                 .build();
