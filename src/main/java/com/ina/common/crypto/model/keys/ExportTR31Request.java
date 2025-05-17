@@ -21,4 +21,6 @@ public class ExportTR31Request extends Request {
 
     private String zmk_lmk;
 
+    private String iksn;
+
 }
