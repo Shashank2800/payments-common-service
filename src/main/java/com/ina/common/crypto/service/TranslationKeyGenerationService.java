@@ -54,7 +54,7 @@ public class TranslationKeyGenerationService {
 
     public TranslationKeysResponse getIPEKData(String keysMetaData, String deviceId, String inputReferenceId) {
         TranslationKeysResponse response = new TranslationKeysResponse();
-        ApiOutContext apiOutContext = new ApiOutContext();
+        ApiOutContext apiOutContext;
         Map<String, KeysMetadataResponse> keysMetadataResponseMap = new HashMap<>();
 
         try {
@@ -86,7 +86,8 @@ public class TranslationKeyGenerationService {
                                  String inputReferenceId, Map<String, KeysMetadataResponse> responseMap) {
 
         String serverBDKLmkKey = getServerBDKLmkKey();
-        String iksn = generate16DigitRandomNumber()+"00000000";
+        String initialIKSN = generate16DigitRandomNumber();
+        String finalIksn= initialIKSN +"00000000";
 
         String derivedLMK = getDerivedKey(deviceId, inputReferenceId);
 
@@ -94,7 +95,7 @@ public class TranslationKeyGenerationService {
                 .algo("A128")
                 .use_mode("DERIV")
                 .bdk_lmk(serverBDKLmkKey)
-                .iksn(iksn)
+                .iksn(finalIksn)
                 .build();
 
         IPEKGenerationResponse ipekGenerationResponse = callApiToGenerateIPEKData(ipekGenerationRequest, inputReferenceId);
@@ -104,12 +105,12 @@ public class TranslationKeyGenerationService {
         KeysMetadataResponse keysMetadataResponse = new KeysMetadataResponse();
         if (ipekKeyResponse.getApiOutContext().getStatus().equalsIgnoreCase(messages.get(SUCCESS_CODE))) {
 
-            ExportTR31Response exportTR31Response = getKeysMetadataResponse(ipekGenerationResponse, derivedLMK, inputReferenceId);
+            ExportTR31Response exportTR31Response = getKeysMetadataResponse(ipekGenerationResponse, derivedLMK, initialIKSN, inputReferenceId);
 
             log.info("Tr31 data with Base64 Url encoded String : {} ", exportTR31Response.getKey_zmk());
 
             keysMetadataResponse.setData(Base64UrlEncodeToTr31HexFormat(exportTR31Response.getKey_zmk()));
-            keysMetadataResponse.setIksn(iksn);
+            keysMetadataResponse.setIksn(initialIKSN);
             responseMap.put(keyType + "_KEY", keysMetadataResponse);
         }
 
@@ -121,13 +122,14 @@ public class TranslationKeyGenerationService {
         return new String(decodedBytes);
     }
 
-    private ExportTR31Response getKeysMetadataResponse(IPEKGenerationResponse ipekGenerationResponse, String derivedLMK, String inputReferenceId) {
+    private ExportTR31Response getKeysMetadataResponse(IPEKGenerationResponse ipekGenerationResponse, String derivedLMK, String iksn, String inputReferenceId) {
         log.info("IPEK LMK key :{}", ipekGenerationResponse.getIpek_lmk());
         log.info("Derived transport key :{}", derivedLMK);
 
         ExportTR31Request tr31Request = ExportTR31Request.builder()
                 .key_lmk(ipekGenerationResponse.getIpek_lmk())
                 .zmk_lmk(derivedLMK)
+                .iksn(iksn)
                 .build();
 
         return callApiToExportTR31Key(tr31Request, inputReferenceId);
