@@ -27,6 +27,7 @@ public class PropertyConfig {
     private CryptoConfig cryptoConfig = new CryptoConfig();
     private TXNConfig txnConfig = new TXNConfig();
     private TMSConfig tmsConfig = new TMSConfig();
+    private KSNCounterDetails ksnCounterDetails = new KSNCounterDetails();
 
     @Getter
     @Setter
@@ -78,5 +79,11 @@ public class PropertyConfig {
         private String pathToDecryptData;
         private String pathToPinTrans;
         private String pathToEncryptData;
+    }
+
+    @Getter
+    @Setter
+    public static class KSNCounterDetails {
+        private String ksnPrefix;
     }
 }
