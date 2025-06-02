@@ -1,5 +1,6 @@
 package com.ina.common.exception.handler;
 
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.ina.common.exception.IPISOException;
 import org.jboss.logging.MDC;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,8 @@ import com.ina.common.exception.CommonValidationException;
 import com.ina.common.model.ApiOutContext;
 import com.ina.common.model.CommonResponse;
 import com.ina.common.response.message.InaPayMessages;
+
+import java.util.Arrays;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -57,6 +60,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<CommonResponse> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
+        Throwable cause = ex.getCause();
+
+        if (cause instanceof InvalidFormatException ife && ife.getTargetType().isEnum()) {
+            String invalidValue = String.valueOf(ife.getValue());
+            Class<?> enumClass = ife.getTargetType();
+            String allowedValues = Arrays.toString(enumClass.getEnumConstants());
+
+            String message = String.format(
+                    "Invalid value '%s' for enum '%s'. Allowed values are: %s",
+                    invalidValue, enumClass.getSimpleName(), allowedValues
+            );
+
+            CommonResponse commonResponse = new CommonResponse();
+            ApiOutContext apiOutContext = new ApiOutContext();
+            apiOutContext.setOutputRefId("1234567890");
+            apiOutContext.setMessage(message);
+            apiOutContext.setCode("1000");
+            commonResponse.setApiOutContext(apiOutContext);
+            return new ResponseEntity<>(commonResponse, HttpStatus.BAD_REQUEST);
+        }
         return getBadRequestResponse();
     }
 
