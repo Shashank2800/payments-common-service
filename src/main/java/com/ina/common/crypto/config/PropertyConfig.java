@@ -85,5 +85,6 @@ public class PropertyConfig {
     @Setter
     public static class KSNCounterDetails {
         private String ksnPrefix;
+        private String vendorId;
     }
 }
