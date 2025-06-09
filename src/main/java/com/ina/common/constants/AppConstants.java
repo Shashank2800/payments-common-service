@@ -34,6 +34,13 @@ public class AppConstants {
     public static final String Y = "y";
     public static final String API_IN_CONTEXT = "apiInContext";
     public static final String INPUT_REF_ID = "inputRefId";
+    public static final String CRYPTO = "CRYPTO";
+
+    public static final String TRANSPORT_KEY = "TRANSPORT_KEY";
+
+    public static final String AES = "AES";
+
+    public static final String SYSTEM = "SYSTEM";
 
 
 }

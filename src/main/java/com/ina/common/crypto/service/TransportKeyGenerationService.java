@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
 
-import static com.ina.common.constants.AppConstants.HSM_VARIABLE;
+import static com.ina.common.constants.AppConstants.*;
 import static com.ina.common.constants.AppErrorConstants.*;
 import static com.ina.common.crypto.util.CryptoUtils.certHandlerException;
 import static com.ina.common.crypto.util.CryptoUtils.getApiOutContext;
@@ -64,7 +64,7 @@ public class TransportKeyGenerationService {
         TransportKeyResponse transportKeyResponse = new TransportKeyResponse();
 
         DeviceKey byKeyTypeAndKeyAliasAndDeviceId = deviceKeyRepository
-                .findByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
+                .findByKeyTypeAndKeyAliasAndDeviceId(AES, TRANSPORT_KEY, deviceId);
 
         if(nonNull(byKeyTypeAndKeyAliasAndDeviceId)){
             deviceKeyRepository.delete(byKeyTypeAndKeyAliasAndDeviceId);
@@ -82,13 +82,13 @@ public class TransportKeyGenerationService {
     private void saveKeyInfo(TransportKeyInfo transportKeyInfo, String deviceId) {
         DeviceKey deviceKey = DeviceKey.builder()
                 .deviceId(deviceId)
-                .keyType("AES")
-                .keyAlias("TRANSPORT_KEY")
+                .keyType(AES)
+                .keyAlias(TRANSPORT_KEY)
                 .keyContent(prepareKeyContent(transportKeyInfo))
                 .keyExpiry(new Timestamp(System.currentTimeMillis() + 300000))
-                .enteredBy("SYSTEM")
+                .enteredBy(SYSTEM)
                 .entryDate(new Timestamp(System.currentTimeMillis()))
-                .updateBy("SYSTEM")
+                .updateBy(SYSTEM)
                 .updatedDate(new Timestamp(System.currentTimeMillis()))
                 .build();
         deviceKeyRepository.save(deviceKey);
@@ -110,7 +110,7 @@ public class TransportKeyGenerationService {
                     connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
                     propertyConfig.getCryptoConfig().getPathToGenerateTransportKey()
                             + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), "CRYPTO", null);
+                            + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
             log.info("Request for pki service to generate transport key: {}", transportKeyRequest.toString());
             // Calling Api and getting response
             return clientService.process(transportKeyRequest, TransportKeyInfo.class);
