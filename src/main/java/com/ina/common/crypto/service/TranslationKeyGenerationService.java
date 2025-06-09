@@ -22,7 +22,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 
-import static com.ina.common.constants.AppConstants.HSM_VARIABLE;
+import static com.ina.common.constants.AppConstants.*;
 import static com.ina.common.constants.AppErrorConstants.*;
 import static com.ina.common.crypto.util.CryptoUtils.certHandlerException;
 import static com.ina.common.crypto.util.CryptoUtils.getApiOutContext;
@@ -142,7 +142,7 @@ public class TranslationKeyGenerationService {
                     connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
                     propertyConfig.getCryptoConfig().getPathToGenerateIPEK()
                             + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), "v1", null);
+                            + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
 
             log.info("Generate IPEK data : {}", ipekGenerationRequest.toString());
             // Calling Api and getting response
@@ -160,7 +160,7 @@ public class TranslationKeyGenerationService {
                     connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
                     propertyConfig.getCryptoConfig().getPathToExportTR31Format()
                             + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), "v1", null);
+                            + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
             log.info("Export ipek lmk to TR31 format : {}", exportTR31Request.toString());
             // Calling Api and getting response
             return clientService.process(exportTR31Request, ExportTR31Response.class);
@@ -191,7 +191,7 @@ public class TranslationKeyGenerationService {
 
     private void saveKeyInfo(IPEKGenerationResponse ipekGenerationResponse, String deviceId, String keyType) {
         DeviceKey deviceKeyExistedInDB = deviceKeyRepository
-                .findByKeyTypeAndKeyAliasAndDeviceId("AES", keyType + "_KEY", deviceId);
+                .findByKeyTypeAndKeyAliasAndDeviceId(AES, keyType + "_KEY", deviceId);
         if(nonNull(deviceKeyExistedInDB)){
             deviceKeyRepository.delete(deviceKeyExistedInDB);
         }
@@ -201,13 +201,13 @@ public class TranslationKeyGenerationService {
     private void savingIntoDB(IPEKGenerationResponse ipekGenerationResponse, String deviceId, String keyType) {
         DeviceKey deviceKey = DeviceKey.builder()
                 .deviceId(deviceId)
-                .keyType("AES")
+                .keyType(AES)
                 .keyAlias(keyType + "_KEY")
                 .keyContent(prepareKeyContentForIpekData(ipekGenerationResponse))
                 .keyExpiry(new Timestamp(System.currentTimeMillis() + 300000))
-                .enteredBy("SYSTEM")
+                .enteredBy(SYSTEM)
                 .entryDate(new Timestamp(System.currentTimeMillis()))
-                .updateBy("SYSTEM")
+                .updateBy(SYSTEM)
                 .updatedDate(new Timestamp(System.currentTimeMillis()))
                 .build();
         deviceKeyRepository.save(deviceKey);
@@ -223,13 +223,13 @@ public class TranslationKeyGenerationService {
 
     private String getServerBDKLmkKey() {
         String keyContent = serverKeyRepository
-                .fetchKeyContentByKeyTypeAndKeyAlias("AES", "SERVER_BDK");
+                .fetchKeyContentByKeyTypeAndKeyAlias(AES, "SERVER_BDK");
         JSONObject jsonObject = new JSONObject(keyContent);
         return jsonObject.getString("key_lmk");
     }
 
     private String getDerivedKey(String deviceId, String inputReferenceId) {
-        DeviceKey deviceKey = deviceKeyRepository.findByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
+        DeviceKey deviceKey = deviceKeyRepository.findByKeyTypeAndKeyAliasAndDeviceId(AES, TRANSPORT_KEY, deviceId);
         Timestamp currentTimestamp = Timestamp.from(Instant.now());
 
         if(deviceKey.getKeyExpiry().before(currentTimestamp)) {
@@ -237,7 +237,7 @@ public class TranslationKeyGenerationService {
                     TRANSPORT_KEY_EXPIRED, messages.get(TRANSPORT_KEY_EXPIRED));
         } else{
             String keyContent = deviceKeyRepository
-                    .fetchKeyContentByKeyTypeAndKeyAliasAndDeviceId("AES", "TRANSPORT_KEY", deviceId);
+                    .fetchKeyContentByKeyTypeAndKeyAliasAndDeviceId(AES, TRANSPORT_KEY, deviceId);
             JSONObject jsonObject = new JSONObject(keyContent);
             return jsonObject.getString("derived_key");
         }
