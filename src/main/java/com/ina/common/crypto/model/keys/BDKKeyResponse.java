@@ -16,5 +16,9 @@ public class BDKKeyResponse extends CommonResponse {
 
     private String kcv;
 
+    private String keyType;
+
+    private String issuerId;
+
 
 }

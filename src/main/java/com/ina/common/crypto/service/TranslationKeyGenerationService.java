@@ -32,8 +32,8 @@ import static java.util.Objects.nonNull;
 @Service
 public class TranslationKeyGenerationService {
 
-    @Autowired
-    HttpConnectionManager connectionManager;
+
+    private final HttpConnectionManager connectionManager;
 
     private final PropertyConfig propertyConfig;
 
@@ -43,9 +43,10 @@ public class TranslationKeyGenerationService {
 
     private final ServerKeyRepository serverKeyRepository;
 
-    public TranslationKeyGenerationService(PropertyConfig propertyConfig, InaPayMessages messages,
+    public TranslationKeyGenerationService(HttpConnectionManager connectionManager, PropertyConfig propertyConfig, InaPayMessages messages,
                                            DeviceKeyRepository deviceKeyRepository,
                                            ServerKeyRepository serverKeyRepository) {
+        this.connectionManager = connectionManager;
         this.propertyConfig = propertyConfig;
         this.messages = messages;
         this.deviceKeyRepository = deviceKeyRepository;
@@ -53,6 +54,7 @@ public class TranslationKeyGenerationService {
     }
 
     public TranslationKeysResponse getIPEKData(String keysMetaData, String deviceId, String inputReferenceId) {
+        log.info("Started generating IPEK data for requested keys....!");
         TranslationKeysResponse response = new TranslationKeysResponse();
         ApiOutContext apiOutContext;
         Map<String, KeysMetadataResponse> keysMetadataResponseMap = new HashMap<>();
@@ -78,6 +80,7 @@ public class TranslationKeyGenerationService {
         }
 
         response.setApiOutContext(apiOutContext);
+        log.info("Translation key response : {}", response);
         return response;
     }
 
@@ -85,9 +88,16 @@ public class TranslationKeyGenerationService {
     public void generateIPEKData(String keyType, String deviceId,
                                  String inputReferenceId, Map<String, KeysMetadataResponse> responseMap) {
 
+        log.info("Started generating ipek data fro requested key : {}", keyType);
+
         String serverBDKLmkKey = getServerBDKLmkKey();
+
+        log.info("Server BDK from DB : {}", serverBDKLmkKey);
+
         String initialIKSN = generate16DigitRandomNumber();
         String finalIksn= initialIKSN +"00000000";
+
+        log.info("Final iksn : {}", finalIksn);
 
         String derivedLMK = getDerivedKey(deviceId, inputReferenceId);
 
@@ -102,6 +112,8 @@ public class TranslationKeyGenerationService {
 
         IPEKKeyResponse ipekKeyResponse = updateIPEKDataIntoDB(ipekGenerationResponse, deviceId, inputReferenceId, keyType);
 
+        log.info("Updated ipek data into db...!");
+
         KeysMetadataResponse keysMetadataResponse = new KeysMetadataResponse();
         if (ipekKeyResponse.getApiOutContext().getStatus().equalsIgnoreCase(messages.get(SUCCESS_CODE))) {
 
@@ -112,6 +124,7 @@ public class TranslationKeyGenerationService {
             keysMetadataResponse.setData(Base64UrlEncodeToTr31HexFormat(exportTR31Response.getKey_zmk()));
             keysMetadataResponse.setIksn(initialIKSN);
             responseMap.put(keyType + "_KEY", keysMetadataResponse);
+            log.info("Keys meta data for key {} and response {}", keyType + "_KEY", keysMetadataResponse);
         }
 
     }

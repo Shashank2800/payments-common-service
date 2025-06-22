@@ -1,13 +1,7 @@
 package com.ina.common.crypto.model.keys;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ina.common.model.CommonResponse;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.experimental.SuperBuilder;
-import org.springframework.validation.annotation.Validated;
+import lombok.*;
 
 import java.util.Map;
 
@@ -15,6 +9,7 @@ import java.util.Map;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@ToString
 public class TranslationKeysResponse extends CommonResponse {
 
     /**

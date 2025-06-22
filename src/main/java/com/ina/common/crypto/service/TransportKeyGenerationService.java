@@ -45,6 +45,7 @@ public class TransportKeyGenerationService {
 
     public TransportKeyResponse getTransportKey(String ephemeralKey, String inputReferenceId, String deviceId) {
 
+        log.info("Started generating Transport key......!");
         TransportKeyResponse transportKeyResponse;
 
         TransportKeyRequest transportKeyRequest = TransportKeyRequest.builder()
@@ -61,6 +62,8 @@ public class TransportKeyGenerationService {
     }
 
     private TransportKeyResponse updateTransportKeyInfo(TransportKeyInfo transportKeyInfo, String deviceId, String inputReferenceId) {
+
+        log.info("Transport key updating into DB...!");
         TransportKeyResponse transportKeyResponse = new TransportKeyResponse();
 
         DeviceKey byKeyTypeAndKeyAliasAndDeviceId = deviceKeyRepository
@@ -76,6 +79,7 @@ public class TransportKeyGenerationService {
         transportKeyResponse.setApiOutContext(getApiOutContext(
                 inputReferenceId, TRANSPORT_KEY_CREATION_SUCCESSFUL, messages.get(TRANSPORT_KEY_CREATION_SUCCESSFUL), messages.get(SUCCESS_CODE)));
 
+        log.info("Transport key response : {}", transportKeyResponse);
         return transportKeyResponse;
     }
 
@@ -111,7 +115,7 @@ public class TransportKeyGenerationService {
                     propertyConfig.getCryptoConfig().getPathToGenerateTransportKey()
                             + HSM_VARIABLE
                             + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
-            log.info("Request for pki service to generate transport key: {}", transportKeyRequest.toString());
+            log.info("Request for crypto service to generate transport key: {}", transportKeyRequest.toString());
             // Calling Api and getting response
             return clientService.process(transportKeyRequest, TransportKeyInfo.class);
         } catch (Exception e) {
