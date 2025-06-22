@@ -11,12 +11,15 @@ import com.ina.common.exception.CommonValidationException;
 import com.ina.common.model.ApiOutContext;
 import com.ina.common.response.message.InaPayMessages;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import static com.ina.common.constants.AppConstants.HSM_VARIABLE;
 import static com.ina.common.constants.AppErrorConstants.*;
@@ -45,7 +48,9 @@ public class BDKGenerationService {
 
     public BDKGenerationCommonResponse generateBDKKey(String serverType, String inputReferenceId) {
 
-        BDKGenerationCommonResponse bdkGenerationCommonResponse = new BDKGenerationCommonResponse();
+        log.info("Started generated BDK key......!");
+
+        BDKGenerationCommonResponse bdkGenerationCommonResponse;
 
         try {
             boolean bdkKeyIsNotExisted = serverKeyRepository
@@ -64,8 +69,10 @@ public class BDKGenerationService {
     }
 
     private BDKGenerationCommonResponse getBdkGenerationCommonResponse(String serverType, String inputReferenceId) {
+        log.info("BDK generation.....!");
+
         BDKGenerationCommonResponse bdkGenerationCommonResponse;
-        ApiOutContext apiOutContext = new ApiOutContext();
+        ApiOutContext apiOutContext;
 
         BDKGenerationRequest bdkGenerationRequest = BDKGenerationRequest.builder()
                 .algo("A128")
@@ -75,7 +82,9 @@ public class BDKGenerationService {
 
         BDKGenerationResponse bdkGenerationResponse = callApiToGenerateKeyPair(bdkGenerationRequest, inputReferenceId);
 
-        bdkGenerationCommonResponse = saveBDKKeyIntoDB(bdkGenerationResponse, "SERVER_BDK", serverType, propertyConfig.getIssuerDetails().get(serverType));
+        String issuerId = propertyConfig.getIssuerDetails().get(serverType);
+        bdkGenerationCommonResponse =
+                saveBDKKeyIntoDB(bdkGenerationResponse, "SERVER_BDK", serverType, issuerId);
 
         apiOutContext = getApiOutContext(inputReferenceId, BDK_KEY_GENERATION_SUCCESS,
                 messages.get(BDK_KEY_GENERATION_SUCCESS), messages.get(SUCCESS_CODE));
@@ -103,8 +112,11 @@ public class BDKGenerationService {
 
 
     public BDKGenerationCommonResponse injectAcquirerBDK(InjectBDKRequest request, String inputReferenceId) {
+
+        log.info("Started injecting keys into DB......!");
+
         BDKGenerationCommonResponse bdkGenerationCommonResponse;
-        ApiOutContext apiOutContext = new ApiOutContext();
+        ApiOutContext apiOutContext;
 
         BDKGenerationResponse bdkGenerationResponse = new BDKGenerationResponse();
 
@@ -113,11 +125,14 @@ public class BDKGenerationService {
 
         boolean isKeyExisted = serverKeyRepository
                 .existsByCertIssuerIdAndKeyAlias(request.getIssuerId(), request.getKeyAlias());
+
         if(isKeyExisted){
+            log.info("Delete existing keys from DB of existing in DB....!");
             serverKeyRepository.deleteByCertIssuerIdAndKeyAlias(request.getIssuerId(), request.getKeyAlias());
         }
 
-        bdkGenerationCommonResponse = saveBDKKeyIntoDB(bdkGenerationResponse, request.getKeyAlias(), request.getIssuer(), request.getIssuerId());
+        bdkGenerationCommonResponse = saveBDKKeyIntoDB(bdkGenerationResponse, request.getKeyAlias(),
+                request.getIssuer(), request.getIssuerId());
 
         apiOutContext = getApiOutContext(inputReferenceId, BDK_KEY_GENERATION_SUCCESS,
                 messages.get(BDK_KEY_GENERATION_SUCCESS), messages.get(SUCCESS_CODE));
@@ -127,6 +142,7 @@ public class BDKGenerationService {
 
 
     private BDKGenerationCommonResponse saveBDKKeyIntoDB(BDKGenerationResponse bdkKey, String keyAlias, String issuer, String issuerId) {
+        log.info("Started saving into DB...!");
         BDKGenerationCommonResponse response = new BDKGenerationCommonResponse();
         ServerKey serverKey = ServerKey.builder()
                 .certIssuer(issuer)
@@ -141,6 +157,7 @@ public class BDKGenerationService {
                 .updatedDate(new Timestamp(System.currentTimeMillis()))
                 .build();
         serverKeyRepository.save(serverKey);
+        log.info("Saved to db successfully.....!");
         response.setBdkGenerationResponse(bdkKey);
         return response;
     }
@@ -152,18 +169,48 @@ public class BDKGenerationService {
         return jsonObject.toString();
     }
 
-    public BDKKeyResponse getBDKKeys(String keyAlias, String inputRefId){
-        BDKKeyResponse bdkKeyResponse = new BDKKeyResponse();
-        String bdkKey = serverKeyRepository.fetchKeyContentByKeyTypeAndKeyAlias(keyAlias.equalsIgnoreCase("SERVER_BDK") ? "AES" : "TDES", keyAlias);
-        if(StringUtils.isNotBlank(bdkKey)){
+    public ServerKeysResponse getBDKKeys(String inputRefId){
 
-            JSONObject jsonObject = new JSONObject(bdkKey);
-            bdkKeyResponse.setKey_lmk(jsonObject.getString("key_lmk"));
-            bdkKeyResponse.setKcv(jsonObject.getString("kcv"));
-            bdkKeyResponse.setApiOutContext(getApiOutContext(inputRefId, BDK_KEY_FETCHED_SUCCESSFULLY,
-                    messages.get(BDK_KEY_FETCHED_SUCCESSFULLY), messages.get(SUCCESS_CODE)));
-            return bdkKeyResponse;
-        } else{
+        log.info("Retrieve the server keys from DB......!");
+
+
+        ServerKeysResponse serverKeysResponse = new ServerKeysResponse();
+
+        try {
+            List<ServerKey> serverKeysExistedInDB = serverKeyRepository.findAll();
+
+            log.info("Retrieved list from DB : {}", serverKeysExistedInDB);
+
+            if(CollectionUtils.isNotEmpty(serverKeysExistedInDB)){
+
+                List<BDKKeyResponse> serverKeys = serverKeysExistedInDB.stream()
+                        .filter(Objects::nonNull)
+                        .map(key -> {
+                            BDKKeyResponse keyResponse = new BDKKeyResponse();
+                            JSONObject jsonObject = new JSONObject(key.getKeyContent());
+                            keyResponse.setKey_lmk(jsonObject.getString("key_lmk"));
+                            keyResponse.setKcv(jsonObject.getString("kcv"));
+                            keyResponse.setIssuerId(key.getCertIssuerId());
+                            keyResponse.setKeyType(key.getKeyAlias());
+                            return keyResponse;
+                        }).collect(Collectors.toList());
+
+                if(CollectionUtils.isNotEmpty(serverKeys)){
+                    serverKeysResponse.setServerKeys(serverKeys);
+                    serverKeysResponse.setApiOutContext(getApiOutContext(inputRefId, BDK_KEY_FETCHED_SUCCESSFULLY,
+                            messages.get(BDK_KEY_FETCHED_SUCCESSFULLY), messages.get(SUCCESS_CODE)));
+                    log.info("Retrieved keys  successfully from DB....!");
+                } else{
+                    serverKeysResponse.setServerKeys(serverKeys);
+                    serverKeysResponse.setApiOutContext(getApiOutContext(inputRefId, BDK_KEY_FETCHED_SUCCESSFULLY,
+                            messages.get(BDK_KEY_FETCHED_SUCCESSFULLY), messages.get(FAILED_CODE)));
+                    log.info("Keys retrieval failed....!");
+                }
+                return serverKeysResponse;
+            } else{
+                throw certHandlerException(inputRefId, BDK_KEY_IS_NOT_EXISTED, messages.get(BDK_KEY_IS_NOT_EXISTED));
+            }
+        } catch (CommonValidationException e) {
             throw certHandlerException(inputRefId, BDK_KEY_IS_NOT_EXISTED, messages.get(BDK_KEY_IS_NOT_EXISTED));
         }
     }
