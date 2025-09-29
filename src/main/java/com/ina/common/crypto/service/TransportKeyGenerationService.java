@@ -16,6 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.util.HashMap;
+import java.util.Map;
 
 import static com.ina.common.constants.AppConstants.*;
 import static com.ina.common.constants.AppErrorConstants.*;
@@ -109,18 +111,25 @@ public class TransportKeyGenerationService {
 
     private TransportKeyInfo callApiToGenerateTransportKey(TransportKeyRequest transportKeyRequest, String inputReferenceId) {
         try {
-            // Prepare client service connection
-            ClientService<TransportKeyRequest, TransportKeyInfo> clientService = new ClientService<>(
-                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
-                    propertyConfig.getCryptoConfig().getPathToGenerateTransportKey()
-                            + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
+            ClientService<TransportKeyRequest, TransportKeyInfo> clientService = generateECDHKeyFromHSM(inputReferenceId);
             log.info("Request for crypto service to generate transport key: {}", transportKeyRequest.toString());
             // Calling Api and getting response
             return clientService.process(transportKeyRequest, TransportKeyInfo.class);
         } catch (Exception e) {
             throw certHandlerException(inputReferenceId, TRANSPORT_KEY_CREATION_FAILED, messages.get(TRANSPORT_KEY_CREATION_FAILED));
         }
+    }
+
+    private ClientService<TransportKeyRequest, TransportKeyInfo> generateECDHKeyFromHSM(String inputReferenceId) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("inputRefId", inputReferenceId);
+
+        // Prepare client service connection
+        return new ClientService<>(
+                connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
+                propertyConfig.getCryptoConfig().getPathToGenerateTransportKey()
+                        + HSM_VARIABLE
+                        + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, headers);
     }
 
 }
