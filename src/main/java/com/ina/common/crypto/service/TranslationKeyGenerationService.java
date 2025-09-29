@@ -64,7 +64,7 @@ public class TranslationKeyGenerationService {
             List<String> keys = Arrays.asList(keysMetaData.split(","));
 
             // Call API and append response
-                keys.forEach(key ->
+            keys.forEach(key ->
                     generateIPEKData(key, deviceId, inputReferenceId, keysMetadataResponseMap));
 
             response.setTranslationKeys(keysMetadataResponseMap);
@@ -150,12 +150,7 @@ public class TranslationKeyGenerationService {
 
     private IPEKGenerationResponse callApiToGenerateIPEKData(IPEKGenerationRequest ipekGenerationRequest, String inputReferenceId) {
         try {
-            // Prepare client service connection
-            ClientService<IPEKGenerationRequest, IPEKGenerationResponse> clientService = new ClientService<>(
-                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
-                    propertyConfig.getCryptoConfig().getPathToGenerateIPEK()
-                            + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
+            ClientService<IPEKGenerationRequest, IPEKGenerationResponse> clientService = generateIPEKFromHSM(inputReferenceId);
 
             log.info("Generate IPEK data : {}", ipekGenerationRequest.toString());
             // Calling Api and getting response
@@ -166,14 +161,21 @@ public class TranslationKeyGenerationService {
         }
     }
 
+    private ClientService<IPEKGenerationRequest, IPEKGenerationResponse> generateIPEKFromHSM(String inputReferenceId) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("inputRefId", inputReferenceId);
+
+        // Prepare client service connection
+        return new ClientService<>(
+                connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
+                propertyConfig.getCryptoConfig().getPathToGenerateIPEK()
+                        + HSM_VARIABLE
+                        + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, headers);
+    }
+
     private ExportTR31Response callApiToExportTR31Key(ExportTR31Request exportTR31Request, String inputReferenceId) {
         try {
-            // Prepare client service connection
-            ClientService<ExportTR31Request, ExportTR31Response> clientService = new ClientService<>(
-                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
-                    propertyConfig.getCryptoConfig().getPathToExportTR31Format()
-                            + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, null);
+            ClientService<ExportTR31Request, ExportTR31Response> clientService = ipekExportToTR31(inputReferenceId);
             log.info("Export ipek lmk to TR31 format : {}", exportTR31Request.toString());
             // Calling Api and getting response
             return clientService.process(exportTR31Request, ExportTR31Response.class);
@@ -181,6 +183,18 @@ public class TranslationKeyGenerationService {
             throw certHandlerException(inputReferenceId,
                     EXPORT_TR31_IS_FAILED, messages.get(EXPORT_TR31_IS_FAILED));
         }
+    }
+
+    private ClientService<ExportTR31Request, ExportTR31Response> ipekExportToTR31(String inputReferenceId) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("inputRefId", inputReferenceId);
+
+        // Prepare client service connection
+        return new ClientService<>(
+                connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
+                propertyConfig.getCryptoConfig().getPathToExportTR31Format()
+                        + HSM_VARIABLE
+                        + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, headers);
     }
 
     private IPEKKeyResponse updateIPEKDataIntoDB(IPEKGenerationResponse ipekGenerationResponse, String deviceId, String inputReferenceId, String keyType) {

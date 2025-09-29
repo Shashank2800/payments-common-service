@@ -17,10 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import static com.ina.common.constants.AppConstants.CRYPTO;
 import static com.ina.common.constants.AppConstants.HSM_VARIABLE;
 import static com.ina.common.constants.AppErrorConstants.*;
 import static com.ina.common.crypto.util.CryptoUtils.certHandlerException;
@@ -95,12 +98,7 @@ public class BDKGenerationService {
 
     private BDKGenerationResponse callApiToGenerateKeyPair(BDKGenerationRequest bdkGenerationRequest, String inputReferenceId) {
         try {
-            // Prepare client service connection
-            ClientService<BDKGenerationRequest, BDKGenerationResponse> clientService = new ClientService<>(
-                    connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
-                    propertyConfig.getCryptoConfig().getPathToGenerateKey()
-                            + HSM_VARIABLE
-                            + propertyConfig.getCryptoConfig().getHsmName(), "CRYPTO", null);
+            ClientService<BDKGenerationRequest, BDKGenerationResponse> clientService = generateBDKFromHSM(inputReferenceId);
             log.info("Key pair generation request : {}", bdkGenerationRequest.toString());
             // Calling Api and getting response
             return clientService.process(bdkGenerationRequest, BDKGenerationResponse.class);
@@ -108,6 +106,18 @@ public class BDKGenerationService {
             throw certHandlerException(inputReferenceId,
                     BDK_KEY_GENERATION_FAILED, messages.get(BDK_KEY_GENERATION_FAILED));
         }
+    }
+
+    private ClientService<BDKGenerationRequest, BDKGenerationResponse> generateBDKFromHSM(String inputReferenceId) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("inputRefId", inputReferenceId);
+
+        // Prepare client service connection
+        return new ClientService<>(
+                connectionManager, propertyConfig.getCryptoConfig().getBaseUrl(),
+                propertyConfig.getCryptoConfig().getPathToGenerateKey()
+                        + HSM_VARIABLE
+                        + propertyConfig.getCryptoConfig().getHsmName(), CRYPTO, headers);
     }
 
 
